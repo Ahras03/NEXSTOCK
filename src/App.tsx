@@ -1,28 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import InventoryDashboard from './components/InventoryDashboard';
-import BarcodeScanner from './components/BarcodeScanner';
 import AddStockForm from './components/AddStockForm';
 import SellItemsForm from './components/SellItemsForm';
 import StorageDetailsPanel from './components/StorageDetailsPanel';
-import AddProductForm from './components/AddProductForm';
-import AddCustomerForm from './components/AddCustomerForm';
-import AddSourceForm from './components/AddSourceForm';
-import RemoveProductForm from './components/RemoveProductForm';
-import RemoveCustomerForm from './components/RemoveCustomerForm';
-import RemoveSourceForm from './components/RemoveSourceForm';
-import Login from './components/Login';
-import OfflineNotice from './components/OfflineNotice';
-import type { InventoryResponse, PathResult, Recommendation, User } from './types';
+import type { InventoryResponse, User } from './types';
 
 const API_BASE = '/api';
 
 function App() {
   const [inventory, setInventory] = useState<InventoryResponse | null>(null);
-  const [pathResult, setPathResult] = useState<PathResult | null>(null);
-  const [barcodeResult, setBarcodeResult] = useState<string>('Scan a barcode to find data.');
-  const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
-  const [offline, setOffline] = useState(!navigator.onLine);
   const [statusMessage, setStatusMessage] = useState<string>('');
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
   const [user, setUser] = useState<User | null>(null);
@@ -58,28 +45,7 @@ function App() {
   useEffect(() => {
     if (!user) return;
 
-    const fetchRecommendations = async () => {
-      try {
-        const response = await axios.get<{ recommendations: Recommendation[] }>(
-          `${API_BASE}/ai/recommendations`
-        );
-        setRecommendations(response.data.recommendations);
-      } catch (error) {
-        console.warn('AI recommendation service unavailable.', error);
-      }
-    };
-
     fetchInventory();
-    fetchRecommendations();
-
-    const handleOnline = () => setOffline(false);
-    const handleOffline = () => setOffline(true);
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
   }, [user]);
 
   useEffect(() => {
@@ -100,28 +66,12 @@ function App() {
       const defaultAdmin: User = {
         id: '1',
         username: 'admin',
-        password: 'admin',
-        role: 'admin',
-        createdAt: new Date().toISOString()
+        password: 'admin'
       };
       setUsers([defaultAdmin]);
       localStorage.setItem('users', JSON.stringify([defaultAdmin]));
     }
   }, []);
-
-  const handlePathRequest = async (from: string, to: string, productId: string, quantity: number) => {
-    try {
-      const response = await axios.get<PathResult>(
-        `${API_BASE}/inventory/path`,
-        {
-          params: { from, to, productId, quantity }
-        }
-      );
-      setPathResult(response.data);
-    } catch (error) {
-      console.error('Unable to compute path', error);
-    }
-  };
 
   const handleAddStock = async (productId: string, sourceId: string, quantity: number, storageLocation: string) => {
     try {
@@ -161,117 +111,20 @@ function App() {
     }
   };
 
-  const handleAddProduct = async (name: string, barcode: string, initialStock: number, source: string) => {
-    try {
-      const response = await axios.post<InventoryResponse>(`${API_BASE}/products`, {
-        name,
-        barcode,
-        initialStock,
-        source
-      });
-      setInventory(response.data);
-      if (user) {
-        localStorage.setItem(`inventory-${user.id}`, JSON.stringify(response.data));
-      }
-      setStatusMessage(`Added new product: ${name}.`);
-    } catch (error) {
-      console.error('Unable to add product', error);
-      setStatusMessage('Failed to add product.');
-    }
-  };
-
-  const handleAddCustomer = async (name: string) => {
-    try {
-      const response = await axios.post<InventoryResponse>(`${API_BASE}/customers`, {
-        name
-      });
-      setInventory(response.data);
-      if (user) {
-        localStorage.setItem(`inventory-${user.id}`, JSON.stringify(response.data));
-      }
-      setStatusMessage(`Added new customer: ${name}.`);
-    } catch (error) {
-      console.error('Unable to add customer', error);
-      setStatusMessage('Failed to add customer.');
-    }
-  };
-
-  const handleAddSource = async (name: string, location: string, leadTimeDays: number) => {
-    try {
-      const response = await axios.post<InventoryResponse>(`${API_BASE}/sources`, {
-        name,
-        location,
-        leadTimeDays
-      });
-      setInventory(response.data);
-      if (user) {
-        localStorage.setItem(`inventory-${user.id}`, JSON.stringify(response.data));
-      }
-      setStatusMessage(`Added new source: ${name}.`);
-    } catch (error) {
-      console.error('Unable to add source', error);
-      setStatusMessage('Failed to add source.');
-    }
-  };
-
-  const handleRemoveProduct = async (productId: string) => {
-    try {
-      const response = await axios.delete<InventoryResponse>(`${API_BASE}/products/${productId}`);
-      setInventory(response.data);
-      if (user) {
-        localStorage.setItem(`inventory-${user.id}`, JSON.stringify(response.data));
-      }
-      setStatusMessage(`Removed product ${productId}.`);
-    } catch (error) {
-      console.error('Unable to remove product', error);
-      setStatusMessage('Failed to remove product.');
-    }
-  };
-
-  const handleRemoveCustomer = async (customerId: string) => {
-    try {
-      const response = await axios.delete<InventoryResponse>(`${API_BASE}/customers/${customerId}`);
-      setInventory(response.data);
-      if (user) {
-        localStorage.setItem(`inventory-${user.id}`, JSON.stringify(response.data));
-      }
-      setStatusMessage(`Removed customer ${customerId}.`);
-    } catch (error) {
-      console.error('Unable to remove customer', error);
-      setStatusMessage('Failed to remove customer.');
-    }
-  };
-
-  const handleRemoveSource = async (sourceId: string) => {
-    try {
-      const response = await axios.delete<InventoryResponse>(`${API_BASE}/sources/${sourceId}`);
-      setInventory(response.data);
-      if (user) {
-        localStorage.setItem(`inventory-${user.id}`, JSON.stringify(response.data));
-      }
-      setStatusMessage(`Removed source ${sourceId}.`);
-    } catch (error) {
-      console.error('Unable to remove source', error);
-      setStatusMessage('Failed to remove source.');
-    }
-  };
-
   const handleLogin = (username: string, password: string) => {
     const foundUser = users.find(u => u.username === username && u.password === password);
     if (foundUser) {
       setIsLoggedIn(true);
       setUser(foundUser);
-      // Load user-specific inventory
       const userInventory = localStorage.getItem(`inventory-${foundUser.id}`);
       if (userInventory) {
         setInventory(JSON.parse(userInventory));
       } else {
-        // If no inventory exists for this user, initialize with fresh data
         const freshInventory: InventoryResponse = {
           products: [],
           sources: [],
           bestCustomers: [],
-          expiryAlerts: []
+          users: []
         };
         setInventory(freshInventory);
         localStorage.setItem(`inventory-${foundUser.id}`, JSON.stringify(freshInventory));
@@ -286,59 +139,12 @@ function App() {
     setUser(null);
   };
 
-  const handleAddUser = (username: string, password: string, role: 'admin' | 'user') => {
-    const newUser: User = {
-      id: Date.now().toString(),
-      username,
-      password,
-      role,
-      createdAt: new Date().toISOString()
-    };
-
-    const updatedUsers = [...users, newUser];
-    setUsers(updatedUsers);
-    localStorage.setItem('users', JSON.stringify(updatedUsers));
-    setStatusMessage(`User "${username}" added successfully.`);
-  };
-
-  const handleRegister = (username: string, password: string) => {
-    const newUser: User = {
-      id: Date.now().toString(),
-      username,
-      password,
-      role: 'user', // New registrations are regular users by default
-      createdAt: new Date().toISOString()
-    };
-
-    const updatedUsers = [...users, newUser];
-    setUsers(updatedUsers);
-    localStorage.setItem('users', JSON.stringify(updatedUsers));
-
-    // Initialize fresh inventory for the new user
-    const freshInventory: InventoryResponse = {
-      products: [],
-      sources: [],
-      bestCustomers: [],
-      expiryAlerts: []
-    };
-
-    // Save fresh inventory with user-specific key
-    localStorage.setItem(`inventory-${newUser.id}`, JSON.stringify(freshInventory));
-
-    // Set the user as logged in
-    setIsLoggedIn(true);
-    setUser(newUser);
-    setInventory(freshInventory);
-  };
-
   return (
     <>
       {!isLoggedIn ? (
-        <Login 
-          onLogin={handleLogin} 
-          onRegister={handleRegister}
-          existingUsers={users}
-        />
+        <div className="login-placeholder">
+          <p>Please log in</p>
+        </div>
       ) : (
         <div className="app-shell">
           <header>
@@ -348,15 +154,13 @@ function App() {
                 <p>Stock, expiry, barcode scanning, supplier routing, offline mode, and AI-driven recommendations.</p>
               </div>
               <div className="user-info">
-                <span>Welcome, {user?.username}! ({user?.role})</span>
+              <span>Welcome, {user?.username}!</span>
                 <button onClick={handleLogout} className="logout-button">
                   Logout
                 </button>
               </div>
             </div>
           </header>
-
-          <OfflineNotice offline={offline} />
 
           <section className="grid-layout">
             <InventoryDashboard inventory={cachedInventory} />
@@ -393,72 +197,6 @@ function App() {
               <p>{statusMessage}</p>
             </section>
           ) : null}
-
-          <section className="grid-layout">
-            <AddProductForm onSubmit={handleAddProduct} />
-            <AddCustomerForm onSubmit={handleAddCustomer} />
-            <AddSourceForm onSubmit={handleAddSource} />
-          </section>
-
-          <section className="grid-layout">
-            <RemoveProductForm
-              products={cachedInventory?.products ?? []}
-              onSubmit={handleRemoveProduct}
-            />
-            <RemoveCustomerForm
-              customers={cachedInventory?.bestCustomers ?? []}
-              onSubmit={handleRemoveCustomer}
-            />
-            <RemoveSourceForm
-              sources={cachedInventory?.sources ?? []}
-              products={cachedInventory?.products ?? []}
-              onSubmit={handleRemoveSource}
-            />
-          </section>
-
-          {pathResult ? (
-            <section className="panel full-width">
-              <h2>Recommended Route</h2>
-              <p>{pathResult.summary}</p>
-              <ol>
-                {pathResult.route.map((step, index) => (
-                  <li key={index}>{step}</li>
-                ))}
-              </ol>
-            </section>
-          ) : null}
-
-          <section className="grid-layout">
-            <BarcodeScanner onDetected={(code) => setBarcodeResult(code)} />
-            <div className="panel">
-              <h2>Barcode Result</h2>
-              <p>{barcodeResult}</p>
-            </div>
-          </section>
-
-          <section className="panel full-width">
-            <h2>Expiry Alerts</h2>
-            <ul>
-              {cachedInventory?.expiryAlerts.map((item) => (
-                <li key={item.productId}>
-                  {item.productName}: expires in {item.daysUntilExpiry} days ({item.location})
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section className="panel full-width">
-            <h2>AI Recommendations</h2>
-            {recommendations.length ? (
-              <ul>
-                {recommendations.map((rec) => (
-                  <li key={rec.id}>{rec.message}</li>
-                ))}
-              </ul>
-            ) : (
-              <p>No recommendations available yet.</p>
-            )}
-          </section>
         </div>
       )}
     </>
